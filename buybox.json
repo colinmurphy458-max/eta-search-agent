@@ -1,0 +1,168 @@
+{
+ "version": "2026-12-04.1",
+ "_readme": "The semantic layer. Every definition the agent uses lives here, not in a prompt. Change a number here and every stage changes with it. Bump the version when you edit.",
+ "thesis": "Independent, single-site, process-qualified Tier 3 suppliers (heat treat, plating, coatings, NDT, test labs), 20-150 employees, with a succession signal.",
+ "size_band": {
+  "min_employees": 20,
+  "max_employees": 150,
+  "kill_above_employees": 250,
+  "kill_above_sites": 3
+ },
+ "kill_owner_types": [
+  "pe",
+  "strategic",
+  "captive"
+ ],
+ "final_kill_bases": [
+  "company_site",
+  "acquirer_site",
+  "press",
+  "filing",
+  "registry"
+ ],
+ "weak_bases": [
+  "third_party",
+  "name_similarity",
+  "none"
+ ],
+ "consolidators": [
+  "Bodycote",
+  "Aalberts",
+  "Metal Improvement",
+  "Paulo",
+  "Nitrex",
+  "Solar Atmospheres",
+  "Braddock",
+  "Curtiss-Wright",
+  "SGS",
+  "Bureau Veritas",
+  "Intertek",
+  "Applus",
+  "Element Materials",
+  "Kiwa",
+  "TUV",
+  "Acuren",
+  "Thermal Process Holdings",
+  "National Plating",
+  "Mistras",
+  "Valence Surface",
+  "Incertec"
+ ],
+ "registry_domains": [
+  "eauditnet.com",
+  "a2la.org",
+  "anab.org",
+  "iaqg.org",
+  "oasis",
+  "sam.gov",
+  "usaspending.gov",
+  "fpds.gov",
+  "eagle.org",
+  "dnv.com",
+  "lr.org",
+  "pmddtc.state.gov"
+ ],
+ "directory_domains": [
+  "thomasnet.com",
+  "dnb.com",
+  "zoominfo.com",
+  "manta.com",
+  "yelp.com",
+  "bizapedia.com",
+  "opencorporates.com",
+  "rocketreach.co",
+  "apollo.io",
+  "datanyze.com",
+  "buzzfile.com",
+  "mapquest.com",
+  "yellowpages.com",
+  "signalhire.com",
+  "cbinsights.com",
+  "growjo.com",
+  "industrynet.com",
+  "iqsdirectory.com"
+ ],
+ "score": {
+  "_note": "One neuron: z = sum(weight x feature) + bias, p = sigmoid(z). Hand-set starting weights. `eta.py eval logit` fits the same shape from labels as the baseline.",
+  "weights": {
+   "credentials": 1.5,
+   "independence": 1.2,
+   "size_fit": 1.2,
+   "succession": 1.0,
+   "navy_label": 0.6,
+   "drive_time": 0.4
+  },
+  "bias": -2.6
+ },
+ "cutoff": {
+  "_note": "COLIN'S ESTIMATES - placeholders until he sets them. Contact if p x P(conversation|fit) x V > C, so p* = C / (P x V).",
+  "outreach_cost_usd": 50,
+  "p_conversation_given_fit": 0.15,
+  "value_of_conversation_usd": 1500
+ },
+ "limits": {
+  "calls_per_company": {
+   "ownership": 2,
+   "screen": 4,
+   "enrich": 6,
+   "check": 3,
+   "eval": 6
+  },
+  "calls_universe": 15,
+  "calls_per_run": 160
+ },
+ "pace": {
+  "_note": "Shared by every agent on a run. One request per site at a time; searches spaced out.",
+  "same_host_seconds": 5,
+  "search_seconds": 2
+ },
+ "memory": {
+  "_note": "A company researched in an earlier run within this many days is carried forward instead of researched again.",
+  "fresh_days": 180
+ },
+ "agents": {
+  "_note": "Used by harness/run_slice.js.",
+  "max_parallel_researchers": 4,
+  "researcher_model": "sonnet",
+  "checker_model": "default"
+ },
+ "tools": {
+  "allowed": [
+   "web_search",
+   "web_fetch"
+  ],
+  "blocked_hosts": [
+   "eauditnet.com",
+   "eauditnet.org",
+   "linkedin.com"
+  ],
+  "blocked_url_patterns": [
+   "login",
+   "signin",
+   "sign-in",
+   "sign_in",
+   "captcha",
+   "/register",
+   "/account"
+  ]
+ },
+ "cost": {
+  "_note": "Estimates for cost-per-success. Manual rate comes from September: about 40 companies in about 14 hours.",
+  "usd_per_tool_call": 0.03,
+  "colin_hourly_usd": 150,
+  "review_minutes_per_row": 3,
+  "manual_minutes_per_row": 20
+ },
+ "home": "Chicago, IL",
+ "credentials": {
+  "_note": "Strong = aerospace or defence approvals (name contains one of these, case-insensitive, spaces ignored). Anything else, such as ISO 9001 or ISO 13485, counts for general_weight times as much. Changed 4 Dec 2026 after ChromeTech (ISO only) scored band A.",
+  "strong": [
+   "nadcap",
+   "as9100",
+   "as9120",
+   "17025",
+   "navsea"
+  ],
+  "general_weight": 0.4
+ }
+}

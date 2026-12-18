@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETA Search Agent</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d2227;--muted:#667;--line:#d9d5cd;--accent:#1f4e79;--ok:#2e7d4f;--warn:#b26a00;--bad:#a33a3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 18px 60px}
+h1{font:600 26px/1.2 Georgia,serif;margin:0 0 4px}
+h2{font:600 17px Georgia,serif;margin:0 0 8px}
+.lead{color:var(--muted);max-width:75ch;margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+input[type=text],input[type=number],input[type=password]{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.chk label{margin-right:12px;font-size:14px;white-space:nowrap}
+button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.sec{background:#fff;color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+#log{font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;background:#fbfaf8;border:1px solid var(--line);border-radius:6px;padding:10px;max-height:260px;overflow:auto;white-space:pre-wrap}
+.k-kill{color:var(--bad)}.k-ok{color:var(--ok)}.k-err{color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+tr.r{cursor:pointer}tr.r:hover{background:#faf8f4}
+.pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;border:1px solid}
+.p-call{color:var(--ok);border-color:var(--ok)}.p-verify{color:var(--warn);border-color:var(--warn)}.p-below{color:var(--muted);border-color:var(--line)}.p-ruled_out{color:var(--bad);border-color:var(--bad)}
+.det{background:#fbfaf8}
+.det div{margin:3px 0}
+.tag{font-size:11px;color:var(--muted)}
+a{color:var(--accent)}
+.banner{border-left:3px solid var(--warn);background:#fff;border:1px solid var(--line);border-left-width:3px;border-radius:6px;padding:9px 12px;font-size:13.5px;margin-top:12px}
+pre{white-space:pre-wrap;background:#fbfaf8;border:1px solid var(--line);border-radius:6px;padding:10px;font-size:13px}
+.small{font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ETA Search Agent</h1>
+<p class="lead">An AI agent that screens small aerospace and defense process shops for someone looking to buy one. Pick a slice and run it. The agent searches the web, rules out companies that are already owned or too large, scores the rest, and has a second agent re-open the page behind every rule-out. It reads only. It never contacts anyone.</p>
+
+<div class="card" id="setup">
+<h2>1. Choose a slice</h2>
+<div class="row">
+ <div><label class="f" for="state">State</label><input type="text" id="state" value="Ohio" size="14"></div>
+ <div class="chk"><label class="f">Processes</label>
+  <label><input type="checkbox" value="heat treat" checked> Heat treat</label>
+  <label><input type="checkbox" value="plating and chemical finishing"> Plating and finishing</label>
+  <label><input type="checkbox" value="coating"> Coatings</label>
+  <label><input type="checkbox" value="NDT"> NDT</label></div>
+ <div><label class="f" for="n">Companies (max <span id="max">6</span>)</label><input type="number" id="n" value="4" min="1" max="6" style="width:80px"></div>
+ <div id="codebox" hidden><label class="f" for="code">Access code</label><input type="password" id="code" size="12"></div>
+ <div><button id="go">Run the agent</button></div>
+</div>
+<div class="banner" id="msg" hidden></div>
+<p class="small" id="meta"></p>
+</div>
+
+<div class="card" id="progress" hidden>
+<h2>2. What the agent is doing</h2>
+<div id="log" aria-live="polite"></div>
+</div>
+
+<div class="card" id="results" hidden>
+<h2>3. Results</h2>
+<p class="small" id="summary"></p>
+<table><thead><tr><th>Company</th><th>Agent says</th><th>Band</th><th>Fit p</th><th>Owner / evidence</th></tr></thead><tbody id="tb"></tbody></table>
+<p class="small">Click a company for its evidence and links. "Worth a call" means not ruled out and the score is at or above the cutoff. "Verify first" means the agent suspects a rule-out but the evidence is thin, so a person checks. You decide who to contact.</p>
+<div id="draft" hidden><h2 style="margin-top:14px">Draft note (never sent)</h2><div class="small" id="draftmsg"></div><pre id="drafttext" hidden></pre><button class="sec" id="appr" hidden>Approve this owner name, then draft</button></div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LBL={call:'Worth a call',verify:'Verify first',below:'Below cutoff',ruled_out:'Ruled out'};
+let CFG={},JOB=null,ROWS=[],CODE='',TIMER=null,LASTCO=null;
+const H=()=>({'Content-Type':'application/json','X-Access-Code':$('code').value});
+fetch('/api/config').then(r=>r.json()).then(c=>{CFG=c;$('max').textContent=c.max_companies;$('n').max=c.max_companies;$('n').value=Math.min(4,c.max_companies);
+ $('codebox').hidden=!c.code_required;
+ $('meta').textContent='Buy box '+c.buybox+' · cutoff p* = '+c.cutoff+' · '+c.thesis;
+ if(!c.live){show('This server has no API key set, so it cannot run the agent yet.')}});
+function show(t){const m=$('msg');m.textContent=t;m.hidden=!t}
+$('go').onclick=async()=>{
+ show('');const ps=[...document.querySelectorAll('.chk input:checked')].map(x=>x.value);
+ const r=await fetch('/api/run',{method:'POST',headers:H(),body:JSON.stringify({state:$('state').value,processes:ps,n:+$('n').value})});
+ const j=await r.json();if(!r.ok){show(j.error||'Could not start.');return}
+ JOB=j.job;$('go').disabled=true;$('progress').hidden=false;$('results').hidden=true;$('log').innerHTML='';$('draft').hidden=true;
+ let since=0;
+ TIMER=setInterval(async()=>{
+  const p=await (await fetch('/api/job/'+JOB+'?since='+since)).json();
+  since=p.next;
+  for(const e of p.events){const d=document.createElement('div');d.className='k-'+e.kind;d.textContent=e.t+'  '+e.msg;$('log').appendChild(d)}
+  $('log').scrollTop=1e9;ROWS=p.rows;draw(p);
+  if(p.status!=='running'){clearInterval(TIMER);$('go').disabled=false}
+ },2500);
+};
+function draw(p){
+ if(!ROWS.length)return;$('results').hidden=false;
+ const c={};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
+ $('summary').textContent=ROWS.length+' companies: '+(c.call||0)+' worth a call, '+(c.verify||0)+' to verify, '+(c.below||0)+' below cutoff, '+(c.ruled_out||0)+' ruled out. Slice: '+p.slice+(p.status==='running'?' (still running)':'');
+ $('tb').innerHTML=ROWS.map((r,i)=>'<tr class="r" data-i="'+i+'"><td><b>'+esc(r.name)+'</b><div class="tag">'+esc(r.city)+', '+esc(r.state)+(r.carried?' · from memory':'')+'</div></td><td><span class="pill p-'+r.status+'">'+LBL[r.status]+'</span></td><td>'+esc(r.band==='killed'?'-':r.band)+'</td><td>'+r.p.toFixed(2)+'</td><td>'+esc(r.owner.name||'owner unknown')+'<div class="tag">'+esc(r.ownership.type)+(r.ownership.parent?' ('+esc(r.ownership.parent)+')':'')+' · '+esc(r.ownership.status)+'</div></td></tr><tr class="det" id="d'+i+'" hidden><td colspan="5">'+detail(r)+'</td></tr>').join('');
+ document.querySelectorAll('tr.r').forEach(t=>t.onclick=()=>{const d=$('d'+t.dataset.i);d.hidden=!d.hidden});
+ document.querySelectorAll('[data-draft]').forEach(b=>b.onclick=e=>{e.stopPropagation();doDraft(b.dataset.draft)});
+}
+function link(s){return s&&/^https?:/.test(s)?' <a href="'+esc(s)+'" target="_blank" rel="noopener">source</a>':''}
+function detail(r){
+ let h='';
+ h+='<div><b>Ownership:</b> '+esc(r.ownership.type)+(r.ownership.parent?' ('+esc(r.ownership.parent)+')':'')+' <span class="tag">'+esc(r.ownership.status)+', basis '+esc(r.ownership.basis)+'</span>'+link(r.ownership.source)+'</div>';
+ h+='<div><b>Size:</b> '+(r.size.employees||'?')+' employees, '+(r.size.sites||'?')+' site(s) <span class="tag">'+esc(r.size.status)+'</span>'+link(r.size.source)+'</div>';
+ h+='<div><b>Credentials:</b> '+(r.credentials.length?r.credentials.map(c=>esc(c.name)+' <span class="tag">'+esc(c.status)+'</span>'+link(c.source)).join('; '):'none found')+'</div>';
+ h+='<div><b>Succession:</b> '+esc(r.succession.signal||'no signal found')+' <span class="tag">'+esc(r.succession.status)+'</span>'+link(r.succession.source)+'</div>';
+ if(r.owner.name)h+='<div><b>Owner:</b> '+esc(r.owner.name)+' '+esc(r.owner.title||'')+' <span class="tag">'+esc(r.owner.status)+'</span>'+link(r.owner.source)+'</div>';
+ if(r.kill_reasons.length)h+='<div class="k-kill"><b>Ruled out:</b> '+r.kill_reasons.map(esc).join('; ')+'</div>';
+ if(r.verify.length)h+='<div class="k-err"><b>Flags for you:</b><br>'+r.verify.map(esc).join('<br>')+'</div>';
+ if(r.checked)h+='<div><b>Second agent:</b> '+Object.entries(r.checked).map(([k,v])=>esc(k)+': '+esc(v.result)+' ('+esc(v.note)+')').join('; ')+'</div>';
+ if(r.notes)h+='<div class="tag">'+esc(r.notes)+'</div>';
+ if(r.status==='call')h+='<div style="margin-top:6px"><button class="sec" data-draft="'+esc(r.id)+'">Draft a note</button></div>';
+ return h;
+}
+async function doDraft(id){
+ LASTCO=id;$('draft').hidden=false;$('drafttext').hidden=true;$('appr').hidden=true;$('draftmsg').textContent='Drafting...';
+ const j=await (await fetch('/api/draft',{method:'POST',headers:H(),body:JSON.stringify({job:JOB,company:id})})).json();
+ if(j.ok){$('draftmsg').textContent='Written by the engine from the approved template. A code checker passed it. Read it, edit it and send it yourself.';$('drafttext').textContent=j.text;$('drafttext').hidden=false}
+ else{$('draftmsg').textContent=j.msg||j.error;$('appr').hidden=!j.can_approve}
+}
+$('appr').onclick=async()=>{await fetch('/api/approve',{method:'POST',headers:H(),body:JSON.stringify({job:JOB,company:LASTCO})});doDraft(LASTCO)};
+</script>
+</body>
+</html>

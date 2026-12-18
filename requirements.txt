@@ -1,0 +1,5 @@
+flask>=3.0
+gunicorn>=22
+anthropic>=0.60
+requests>=2.31
+beautifulsoup4>=4.12
